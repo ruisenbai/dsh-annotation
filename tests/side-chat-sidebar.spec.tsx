@@ -398,6 +398,11 @@ describe('independent side-chat Host integration', () => {
       </div>,
     )
     const first = screen.getByRole('tab')
+    expect(
+      within(first)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([en['sideChat.openAlone'], en['sideChat.archiveChat']])
     fireEvent.click(within(first).getByRole('button', { name: en['sideChat.openAlone'] }))
     fireEvent.click(within(first).getByRole('button', { name: en['sideChat.archiveChat'] }))
     expect(props.openSideChatAlone).toHaveBeenCalledExactlyOnceWith(chatA)

@@ -13,20 +13,26 @@ import { useEffect, useState } from 'react'
 import type { SideChatId } from '../../shared/side-chat-types.ts'
 import type { SideChatView } from '../side-chat-controller.ts'
 import { sideChatDisplayTitle } from '../side-chat-title.ts'
+import { BlankSideChatDialog, type LoadSideChatPresets } from './BlankSideChatDialog.tsx'
 import type { SideChatInjected } from './SideChatReferences.tsx'
 
 /** Owner props and the plugin's own chat state and controls. */
 export type SideChatGuideEntryProps = PropsRuntime<'sidebar.right.tab.guide.entry'> &
   PropsLocale<'dshAnnotation'> &
-  InjectFace<SideChatInjected & { readonly restoreChat: (id: SideChatId) => Promise<void> }>
+  InjectFace<
+    SideChatInjected & {
+      readonly loadPresets: LoadSideChatPresets
+      readonly restoreChat: (id: SideChatId) => Promise<void>
+    }
+  >
 
 /**
  * Render the same guide capsule as the Host's stock entry with one fixed-meaning badge.
  *
  * The badge always counts pending references across every chat; it never switches
  * to a chat count. The capsule opens the panel through the plugin's own Host
- * navigation path. The trailing plus opens a fresh chat, and the switch menu
- * appears when there are chats to choose from.
+ * navigation path. The plus forks the current conversation; Blank starts without
+ * history after the operator confirms an agent preset.
  * @param props - Guide copy, observable chat state, and chat actions.
  * @returns The guide capsule, or nothing once this entry is retired.
  */
@@ -40,10 +46,12 @@ export function SideChatGuideEntry({
   selectSideChat,
   openSideChat,
   restoreChat,
+  loadPresets,
   t,
 }: SideChatGuideEntryProps) {
   const view = useSideChat((value) => value)
   const summaries = useSessions((state) => state.byId)
+  const [blankOwner, setBlankOwner] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const chats = view?.chats.filter((chat) => !chat.archived) ?? []
   const hasChats = (view?.chats.length ?? 0) > 0
@@ -151,6 +159,20 @@ export function SideChatGuideEntry({
             }
           />
         )}
+        <Tooltip portal label={t('sideChat.newBlank')} side="bottom" delayMs={500}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="dia-side-chat-guide__blank"
+            aria-label={t('sideChat.newBlank')}
+            aria-haspopup="dialog"
+            data-dia-side-chat-guide-blank=""
+            disabled={!canCreate}
+            onClick={() => setBlankOwner(view.mainSessionId)}
+          >
+            {t('sideChat.blankShort')}
+          </Button>
+        </Tooltip>
         <Tooltip portal label={t('sideChat.new')} side="bottom" delayMs={500}>
           <Button
             variant="ghost"
@@ -169,6 +191,17 @@ export function SideChatGuideEntry({
           </Button>
         </Tooltip>
       </span>
+      {canCreate && blankOwner === view.mainSessionId && (
+        <BlankSideChatDialog
+          t={t}
+          load={loadPresets}
+          close={() => setBlankOwner(null)}
+          create={(preset) => {
+            setBlankOwner(null)
+            createSideChat(preset)
+          }}
+        />
+      )}
     </div>
   )
 }

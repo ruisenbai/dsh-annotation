@@ -160,6 +160,7 @@ interface ChatState {
   sideSessionId: SessionId | null
   created: boolean
   readonly forkAtSeq?: number
+  readonly blankPreset?: string
   title: string | null
   archived: boolean
   references: readonly SideChatReference[]
@@ -242,7 +243,11 @@ export class SideChatController {
     readonly mainSessionId: SessionId,
     private readonly sessions: Pick<ISessions, 'retain'> & {
       create(
-        opts: NonNullable<Parameters<ISessions['create']>[0]> & { forkAtSeq?: number; initialTitle?: string },
+        opts: NonNullable<Parameters<ISessions['create']>[0]> & {
+          forkAtSeq?: number
+          initialTitle?: string
+          blankPreset?: string
+        },
       ): Promise<SessionId>
     },
     private readonly storage: SideChatStorage,
@@ -388,12 +393,14 @@ export class SideChatController {
     if (changed) this.publish()
   }
 
-  /** @returns The newly created chat, already selected for subsequent confirmations. */
-  createChat(): SideChatChatView {
+  /** @param blankPreset - Start without parent history using this preset; omit to fork.
+   * @returns The new chat, selected for subsequent references. */
+  createChat(blankPreset?: string): SideChatChatView {
     this.assertMutable()
-    const forkAtSeq = this.options.sourceCursor?.()
+    const forkAtSeq = blankPreset === undefined ? this.options.sourceCursor?.() : -1
     const chat: ChatState = {
       ...(forkAtSeq === undefined ? {} : { forkAtSeq }),
+      ...(blankPreset === undefined ? {} : { blankPreset }),
       sideChatId: `side-chat-${this.randomUUID()}` as SideChatId,
       sideSessionId: null,
       created: false,
@@ -600,6 +607,7 @@ export class SideChatController {
           sideSessionId = await this.sessions.create({
             ...createOptions,
             sessionId: requestedId,
+            ...(chat.blankPreset === undefined ? {} : { blankPreset: chat.blankPreset }),
             ...(chat.title === null ? {} : { initialTitle: chat.title }),
             ...(chat.forkAtSeq === undefined ? {} : { forkAtSeq: chat.forkAtSeq }),
           })
@@ -853,6 +861,7 @@ export class SideChatController {
       sideChatId: entry.sideChatId,
       sideSessionId: entry.sideSessionId,
       created: entry.created,
+      ...(entry.blankPreset === undefined ? {} : { blankPreset: entry.blankPreset }),
       ...(entry.forkAtSeq === undefined ? {} : { forkAtSeq: entry.forkAtSeq }),
       title: entry.title ?? this.options.untitled?.(ordinal) ?? null,
       archived: entry.archived ?? false,
@@ -1036,6 +1045,7 @@ export class SideChatController {
         sideChatId: chat.sideChatId,
         sideSessionId: chat.sideSessionId,
         created: chat.created,
+        ...(chat.blankPreset === undefined ? {} : { blankPreset: chat.blankPreset }),
         ...(chat.forkAtSeq === undefined ? {} : { forkAtSeq: chat.forkAtSeq }),
         ...(chat.title === null ? {} : { title: chat.title }),
         archived: chat.archived,

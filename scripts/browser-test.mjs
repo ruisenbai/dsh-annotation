@@ -64,11 +64,36 @@ async function assertGroupedMenu(page, marker) {
   return menu
 }
 
+const clientAliases = ['slots', 'primitives', 'dockkit'].map((name) => {
+  const id = `@deepseek-ai/dsh-client-ui-${name}`
+  return {
+    find: new RegExp(`^${id}(?:/client)?$`),
+    replacement: fileURLToPath(import.meta.resolve(`${id}/src/client/index.ts`)),
+  }
+})
+
 const server = await createServer({
   root,
+  resolve: { alias: clientAliases, dedupe: ['react', 'react-dom'] },
   logLevel: 'error',
   appType: 'custom',
-  optimizeDeps: { entries: ['tests/browser/fixture.tsx'] },
+  // Dynamic Client packages are compiled from their browser sources, not the Node stubs.
+  optimizeDeps: {
+    entries: ['tests/browser/fixture.tsx'],
+    exclude: ['slots', 'primitives', 'dockkit'].flatMap((kind) => {
+      const id = `@deepseek-ai/dsh-client-ui-${kind}`
+      return [id, `${id}/client`]
+    }),
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      'react/jsx-runtime',
+      'react/jsx-dev-runtime',
+      '@deepseek-ai/dsh-client-ui-primitives > anser',
+      'mdast-util-from-markdown > micromark > debug',
+    ],
+  },
   server: { host: '127.0.0.1', port: 0, strictPort: false },
   plugins: [
     {
@@ -95,6 +120,9 @@ async function inspectVariant(browser, base, variant) {
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
   try {
     await page.goto(`${base}/?scenario=interaction&reset=1`, { waitUntil: 'networkidle' })
     if (variant.dark) await page.evaluate(() => document.body.setAttribute('data-ds-dark-theme', ''))
@@ -103,7 +131,12 @@ async function inspectVariant(browser, base, variant) {
       'A new conversation must not show annotation chrome or empty copy',
     )
     const source = page.getByTestId('interaction-source')
-    await source.locator('.dia-assistant__body').scrollIntoViewIfNeeded()
+    await source
+      .locator('.dia-assistant__body')
+      .scrollIntoViewIfNeeded({ timeout: 8000 })
+      .catch((cause) => {
+        throw new Error(`Annotation browser fixture did not render: ${errors.join('; ')}`, { cause })
+      })
     if (!variant.dark) {
       const flash = await source.evaluate(async (element) => {
         const { showSourceFlash } = await import('/src/client/source-flash.ts')

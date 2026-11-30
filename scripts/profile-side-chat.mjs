@@ -598,26 +598,30 @@ async function verifyGuideCard(card, hasChats) {
   const toggle = card.locator('[data-dia-side-chat-guide-switch]')
   if (hasChats) await toggle.waitFor()
   await add.click({ trial: true })
-  const { row, stockRow, title, stockTitle, plus, switcher, endInset } = await card.evaluate((element) => {
-    const peer = element
-      .closest('[data-sidebar-right-guide]')
-      .querySelector('button[data-sidebar-right-guide-entry="files"]')
-    const style = getComputedStyle(peer)
-    const switchButton = element.querySelector('[data-dia-side-chat-guide-switch]')
-    const rect = (target) => {
-      const { x, y, width, height, right } = target.getBoundingClientRect()
-      return { x, y, width, height, right }
-    }
-    return {
-      row: rect(element),
-      stockRow: rect(peer),
-      title: rect(element.querySelector('.dia-side-chat-guide__title')),
-      stockTitle: rect(peer.querySelector(':scope > span:nth-child(2)')),
-      plus: rect(element.querySelector('[data-dia-side-chat-guide-new]')),
-      switcher: switchButton === null ? undefined : rect(switchButton),
-      endInset: parseFloat(style.paddingInlineEnd) + parseFloat(style.borderInlineEndWidth),
-    }
-  })
+  const { row, stockRow, title, stockTitle, plus, blank, switcher, endInset } = await card.evaluate(
+    (element) => {
+      const peer = element
+        .closest('[data-sidebar-right-guide]')
+        .querySelector('button[data-sidebar-right-guide-entry="files"]')
+      const style = getComputedStyle(peer)
+      const switchButton = element.querySelector('[data-dia-side-chat-guide-switch]')
+      const blankButton = element.querySelector('[data-dia-side-chat-guide-blank]')
+      const rect = (target) => {
+        const { x, y, width, height, right } = target.getBoundingClientRect()
+        return { x, y, width, height, right }
+      }
+      return {
+        row: rect(element),
+        stockRow: rect(peer),
+        title: rect(element.querySelector('.dia-side-chat-guide__title')),
+        stockTitle: rect(peer.querySelector(':scope > span:nth-child(2)')),
+        plus: rect(element.querySelector('[data-dia-side-chat-guide-new]')),
+        blank: blankButton === null ? undefined : rect(blankButton),
+        switcher: switchButton === null ? undefined : rect(switchButton),
+        endInset: parseFloat(style.paddingInlineEnd) + parseFloat(style.borderInlineEndWidth),
+      }
+    },
+  )
   const same = (actual, expected, name) =>
     assert.ok(Math.abs(actual - expected) <= 1, name + ': ' + actual + ' vs ' + expected)
   same(row.width, stockRow.width, 'guide card width')
@@ -626,8 +630,13 @@ async function verifyGuideCard(card, hasChats) {
   same(row.right - plus.right, endInset, 'add button end inset')
   same(plus.y + plus.height / 2, row.y + row.height / 2, 'add button vertical center')
   assert.equal(switcher !== undefined, hasChats)
+  if (!previousPackage) assert.ok(blank, 'The guide offers a blank conversation')
+  if (blank) {
+    same(blank.right + 4, plus.x, 'blank and add button gap')
+    assert.ok(title.right <= blank.x)
+  }
   if (switcher !== undefined) {
-    same(switcher.right + 4, plus.x, 'switch and add button gap')
+    same(switcher.right + 4, (blank ?? plus).x, 'switch and create button gap')
     same(switcher.y + switcher.height / 2, plus.y + plus.height / 2, 'guide action centers')
   }
   return addControlSize(add)
@@ -743,6 +752,10 @@ async function verifyNativeTab(tab, side) {
     const scroll = element.closest('[data-dockkit-strip-tabs]').getBoundingClientRect()
     const buttons = [...element.querySelectorAll('.dia-side-chat-tab-action')]
     return {
+      order:
+        buttons[0].hasAttribute('data-dia-side-chat-open-alone') &&
+        buttons[1].hasAttribute('data-dia-side-chat-archive') &&
+        buttons[0].getBoundingClientRect().right <= buttons[1].getBoundingClientRect().left + 1,
       hostControls: strip.querySelector('[data-sidebar-right-toggle]') !== null,
       guide: [...strip.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent.trim() === '开始'),
       titleMask: getComputedStyle(element.querySelector('[data-dockkit-tab-title]')).maskImage,
@@ -758,6 +771,7 @@ async function verifyNativeTab(tab, side) {
     }
   })
   assert.deepEqual(placement, {
+    order: true,
     hostControls: true,
     guide: true,
     titleMask: 'none',
@@ -830,6 +844,7 @@ async function exerciseOwnedSideChats() {
     ['parent-after', '主会话新增：荷叶'],
     ['side-after-reopen', '重开侧聊：晴天'],
     ['second-side', '另一个侧聊：白帆'],
+    ['blank-only', '空白侧聊首问：琥珀'],
   ]
   const expected = JSON.parse(await readFile(new URL('owned-context.expected.json', fixture), 'utf8'))
   async function ask(id, key) {
@@ -969,13 +984,15 @@ async function exerciseOwnedSideChats() {
   await sidebar.locator(`[data-dia-side-chat-select="${one.sideChatId}"]`).hover()
   const firstTab = sidebar.locator(`[role="tab"]:has([data-dia-side-chat-select="${one.sideChatId}"])`)
   await firstTab.focus()
-  await page.keyboard.press('Tab')
-  assert.equal(
-    await sidebar
-      .locator(`[data-dia-side-chat-archive="${one.sideChatId}"]`)
-      .evaluate((button) => button === document.activeElement),
-    true,
-  )
+  for (const action of ['open-alone', 'archive']) {
+    await page.keyboard.press('Tab')
+    assert.equal(
+      await sidebar
+        .locator(`[data-dia-side-chat-${action}="${one.sideChatId}"]`)
+        .evaluate((button) => button === document.activeElement),
+      true,
+    )
+  }
   assert.equal(await firstTab.getAttribute('aria-selected'), 'false')
   await verifyNativeTab(firstTab, side)
   await page.screenshot({ path: join(artifacts, 'owned-tab-actions.png'), animations: 'disabled' })
@@ -1027,7 +1044,48 @@ async function exerciseOwnedSideChats() {
   await restoreFromGuide(parent)
   await composer(mainFlow(two.sideSessionId)).waitFor()
   assert.equal(await row(two.sideSessionId).count(), 0)
-  const three = await newTab()
+  const card = await openGuideCard(sidebar)
+  const blank = card.locator('[data-dia-side-chat-guide-blank]')
+  const inspectBefore = await request('inspect')
+  const beforeTabs = await sidebar
+    .locator('[data-dia-side-chat-select]')
+    .evaluateAll((tabs) => tabs.map((el) => el.dataset.diaSideChatSelect))
+  await blank.click()
+  const dialog = page.getByRole('dialog', { name: '新建空白侧聊' })
+  const select = dialog.getByRole('combobox', { name: '智能体预设' })
+  const defaultId = await select.inputValue()
+  const choice = await select
+    .locator('option')
+    .evaluateAll((rows, id) => rows.find((row) => row.value !== id)?.value, defaultId)
+  assert.ok(choice, 'Fixture requires a nondefault usable agent preset')
+  await select.selectOption(choice)
+  await page.screenshot({ path: join(artifacts, 'blank-side-chat-preset.png'), animations: 'disabled' })
+  await dialog.getByRole('button', { name: '取消', exact: true }).click()
+  assert.deepEqual((await request('inspect')).sessionIds.sort(), inspectBefore.sessionIds.sort())
+  assert.equal(await sidebar.locator('[data-dia-side-chat-select]').count(), beforeTabs.length)
+  await blank.click()
+  await select.selectOption(choice)
+  await dialog.getByRole('button', { name: '创建侧聊' }).click()
+  const three = await association(parent, beforeTabs)
+  const freshPanel = sidebar
+    .locator('[data-dia-side-chat]:visible')
+    .locator(`[data-conversation-session="${three.sideSessionId}"]`)
+    .first()
+  await composer(freshPanel).waitFor()
+  assert.equal(await composer(freshPanel).innerText(), '')
+  for (const [, token] of tokens) assert.equal(await freshPanel.getByText(token, { exact: true }).count(), 0)
+  const fresh = await request('read-session', { sessionId: three.sideSessionId })
+  assert.equal(fresh.inheritedEventCount, 0)
+  assert.equal(fresh.header.agentPreset, choice)
+  assert.ok((await request('inspect')).workspaceSessionIds.includes(three.sideSessionId))
+  assert.equal(await row(three.sideSessionId).count(), 0)
+  assert.deepEqual(await ask(three.sideSessionId, 'blank-only'), expected.blankSideRequest)
+  assert.equal(await request('live-preset', { sessionId: three.sideSessionId }), choice)
+  console.log(
+    'PASS cancelled blank creation makes no Session; new side-only chat uses nondefault preset ' +
+      choice +
+      ' and sends no parent/sibling history',
+  )
   const originalPage = page
   const clean = await browser.newContext({
     locale: 'zh-CN',

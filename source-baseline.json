@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/deepseek-ai/deepseek-harness.git",
   "tag": "master",
-  "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
-  "version": "0.2.3-alpha.2"
+  "commit": "bb64ccbbf1961926ea452b0f63447514b8cfa474",
+  "version": "0.2.3-alpha.3"
 }

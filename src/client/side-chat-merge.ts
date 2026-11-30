@@ -95,11 +95,13 @@ function chat(
         (local.referenceRecords ?? local.references).map((item) => item.referenceId)),
     ]),
   ]
+  const blankPreset = value(before?.blankPreset, local.blankPreset, incoming.blankPreset)
   const title = local.title === before?.title ? incoming.title : local.title
   return Object.freeze({
     sideChatId: local.sideChatId,
     sideSessionId,
     created: local.created || incoming.created,
+    ...(blankPreset === undefined ? {} : { blankPreset }),
     ...((local.forkAtSeq ?? incoming.forkAtSeq) === undefined
       ? {}
       : { forkAtSeq: local.forkAtSeq ?? incoming.forkAtSeq }),

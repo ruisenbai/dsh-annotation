@@ -787,7 +787,7 @@ export function apply(ctx: ClientContext, input?: SyncedConfig<DeploymentFields>
       mainSessionId,
       {
         retain: (...args) => sessions.retain(...args),
-        create: async ({ sessionId, forkAtSeq, initialTitle }) => {
+        create: async ({ sessionId, forkAtSeq, initialTitle, blankPreset }) => {
           if (!sessionId) throw new SideChatFailure('create')
           if (!presentation.listReady()) throw new SideChatFailure('workspace-filter')
           // A 1.2.0 preparation interrupted after Host creation may already have a Session.
@@ -810,6 +810,7 @@ export function apply(ctx: ClientContext, input?: SyncedConfig<DeploymentFields>
             const result = await endpoint.fork({
               sessionId: mainSessionId,
               target,
+              blankPreset,
               at: forkAtSeq,
               title: initialTitle,
             })
@@ -825,7 +826,7 @@ export function apply(ctx: ClientContext, input?: SyncedConfig<DeploymentFields>
               '/' +
               FORK_SIDE_CHAT_COMMAND +
               ' ' +
-              JSON.stringify({ target, at: forkAtSeq, title: initialTitle })
+              JSON.stringify({ target, at: forkAtSeq, title: initialTitle, blankPreset })
             const result = await executeCommand(mainSessionId, line, [])
             if (!result.ok || result.text !== target)
               throw new SideChatFailure('create', result.errorText || 'Missing side conversation receipt')

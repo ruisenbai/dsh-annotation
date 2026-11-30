@@ -275,6 +275,27 @@ export const styles: string = `
   color: var(--dsw-alias-label-secondary);
 }
 
+.dia-side-chat-guide__blank {
+  flex: none;
+  min-height: 28px;
+}
+
+.dia-side-chat-preset-label {
+  display: grid;
+  gap: 6px;
+}
+
+.dia-side-chat-preset-label select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+}
+
 @media (hover: hover) {
   .dia-side-chat-guide .dia-side-chat-guide__action:hover:not(:disabled) {
     color: var(--dsw-alias-label-primary);

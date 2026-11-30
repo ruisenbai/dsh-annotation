@@ -2,6 +2,12 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and releases follow Semantic Versioning while DeepSeek Harness compatibility remains pre-release.
 
+## 1.3.5
+
+- Target stock DSH `0.2.3-alpha.3` and React 19, including dynamically loaded Client modules.
+- Choose an available agent preset when starting an empty side chat, without selecting source text.
+- Keep annotation, draft and sidebar data formats unchanged. Use 1.3.4 on `0.2.3-alpha.2`.
+
 ## 1.3.4
 
 - Upgrade from 1.3.3 without refreshing or restarting. The main transcript stays visible. An open side chat may briefly show its preparation notice before restoring the original text and draft automatically.

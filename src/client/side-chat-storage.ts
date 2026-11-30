@@ -51,6 +51,7 @@ function sameState(left: PersistedSideChatState, right: PersistedSideChatState):
       entry.sideSessionId,
       entry.created,
       entry.forkAtSeq,
+      entry.blankPreset,
       entry.archived ?? false,
       entry.title ?? null,
       entry.panelOpen ?? false,
@@ -169,6 +170,12 @@ function parseEntry(value: unknown, mainSessionId: SessionId, restoring: boolean
   if (typeof sideChatId !== 'string' || sideChatId.trim() === '')
     throw new Error('invalid side-chat identity')
   const sideSessionId = optionalSessionId(source.sideSessionId, mainSessionId)
+  const blankPreset = source.blankPreset
+  if (
+    blankPreset !== undefined &&
+    (typeof blankPreset !== 'string' || !blankPreset.trim() || source.forkAtSeq !== -1)
+  )
+    throw new Error('Invalid blank side chat preset or history boundary')
   const forkAtSeq = source.forkAtSeq
   if (
     forkAtSeq !== undefined &&
@@ -225,6 +232,7 @@ function parseEntry(value: unknown, mainSessionId: SessionId, restoring: boolean
     created,
     ...(source.title === undefined ? {} : { title: source.title }),
     ...(source.panelOpen === undefined ? {} : { panelOpen: source.panelOpen }),
+    ...(blankPreset === undefined ? {} : { blankPreset }),
     ...(forkAtSeq === undefined ? {} : { forkAtSeq }),
     ...(source.archived === undefined ? {} : { archived: source.archived }),
     references: Object.freeze(references.filter((item) => !removedReferenceIds.includes(item.referenceId))),

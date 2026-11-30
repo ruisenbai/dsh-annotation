@@ -1,8 +1,17 @@
+import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { defineConfig } from 'vitest/config'
 
 /** Node ≥25 ships process-wide Web Storage that shadows jsdom storage; disable it when present. */
 const execArgv = process.allowedNodeEnvironmentFlags.has('--webstorage') ? ['--no-webstorage'] : []
+
+const clientAliases = ['slots', 'primitives', 'dockkit'].map((name) => {
+  const id = `@deepseek-ai/dsh-client-ui-${name}`
+  return {
+    find: new RegExp(`^${id}(?:/client)?$`),
+    replacement: fileURLToPath(import.meta.resolve(`${id}/src/client/index.ts`)),
+  }
+})
 
 export default defineConfig({
   plugins: [
@@ -19,7 +28,7 @@ export default defineConfig({
       },
     },
   ],
-  resolve: { dedupe: ['react', 'react-dom'] },
+  resolve: { alias: clientAliases, dedupe: ['react', 'react-dom'] },
   test: {
     execArgv,
     // Real Git cases use the managed Host subprocess provider for every read.

@@ -94,6 +94,8 @@ export interface PersistedSideChatEntry {
   readonly sideSessionId: SessionId | null
   /** Inclusive durable parent cut, or -1 when created in an empty main conversation. */
   readonly forkAtSeq?: number
+  /** Explicit preset for a conversation created without inherited events. */
+  readonly blankPreset?: string
   readonly created: boolean
   readonly title?: string
   /** Official archive state; absent released records are active until Host reconciliation. */

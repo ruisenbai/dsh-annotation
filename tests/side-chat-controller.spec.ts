@@ -189,6 +189,23 @@ function harness(
   }
 }
 
+it('retains the blank preset across reload before first creation, without consulting the parent cursor', async () => {
+  const sourceCursor = vi.fn(() => 24)
+  const first = harness(undefined, undefined, { sourceCursor })
+  first.controller.createChat('research')
+  await first.dispose()
+  const reopened = harness(first.memory, undefined, { sourceCursor })
+  try {
+    await reopened.ready()
+    expect(reopened.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ blankPreset: 'research', forkAtSeq: -1 }),
+    )
+    expect(sourceCursor).not.toHaveBeenCalled()
+  } finally {
+    await reopened.dispose()
+  }
+})
+
 it('persists distinct unnamed titles through archive, deletion and reload without renumbering survivors', async () => {
   const h = harness(undefined, undefined, { untitled: (ordinal) => `Side chat ${ordinal}` })
   try {

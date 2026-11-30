@@ -30,7 +30,7 @@ type MessageSelectionProps = Pick<
     >
     /** A live range anchor for file-link selections omitted by the Host. */
     readonly floatingAnchor?: () => AnnotationFloatingAnchor | null
-    readonly elementRef?: RefObject<HTMLDivElement>
+    readonly elementRef?: RefObject<HTMLDivElement | null>
   }
 
 /**
