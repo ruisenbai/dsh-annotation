@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: deepseek-ai/deepseek-harness
-          ref: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+          ref: bb64ccbbf1961926ea452b0f63447514b8cfa474
           path: .host-source
       - uses: pnpm/action-setup@v6
         with:
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: deepseek-ai/deepseek-harness
-          ref: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+          ref: bb64ccbbf1961926ea452b0f63447514b8cfa474
           path: .host-source
       - uses: actions/download-artifact@v7
         with:

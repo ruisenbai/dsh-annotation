@@ -43,36 +43,58 @@ export const sideChatTranscriptStart = {
 
 const forkRequest = z.strictObject({
   target: z.string(),
+  blankPreset: z.string().trim().min(1).optional(),
   at: z.number().int().min(-1).optional(),
   title: z.string().trim().min(1).max(256).optional(),
 })
 
+async function readOrigin(
+  ctx: Context,
+  { sessionId, at, blankPreset }: SideChatForkRequest,
+  signal: AbortSignal,
+  commandId?: CommandInvocation['commandId'],
+) {
+  if (blankPreset !== undefined) {
+    const registry = ctx.get('agentPresets')
+    if (!registry) throw new Error('The agent preset registry is unavailable')
+    const preset = await registry.resolve(blankPreset)
+    if (preset.broken !== undefined) throw new Error(preset.broken)
+    const parent = await ctx.sessionPersistence.stat(sessionId, { signal })
+    if (!parent) throw new Error('The parent conversation is unavailable')
+    const seed: ReturnType<typeof buildForkSeed> = []
+    return { header: parent.header, agentPreset: preset.id, cut: -1, seed }
+  }
+  using source = await ctx.sessionQuery.observeSession(sessionId, { signal })
+  const events = source.events
+  let latest = events.length - 1
+  if (commandId !== undefined) {
+    const invoked = events.findLast(
+      (event) => event.type === 'command/run' && event.data.commandId === commandId,
+    )
+    if (!invoked) throw new Error('The fork command is absent from its source Session')
+    latest = invoked.seq - 1
+  }
+  const cut = at ?? latest
+  if (cut > latest)
+    throw new RemoteError('gateway/bad-request', 'The source event is outside this conversation', {})
+  const last = events[cut]
+  const seed = last === undefined ? [] : buildForkSeed(events, last.seq)
+  return { header: source.header, agentPreset: source.header.agentPreset, cut, seed }
+}
+
 async function fork(
   ctx: Context,
-  { sessionId, target: id, at, title }: SideChatForkRequest,
+  request: SideChatForkRequest,
   signal: AbortSignal,
   commandId?: CommandInvocation['commandId'],
 ): Promise<void> {
+  const { sessionId, target: id, title } = request
   const persistence = ctx.sessionPersistence
   const existing = await persistence.stat(id, { signal })
   let delegated: boolean
   if (existing === undefined) {
-    using source = await ctx.sessionQuery.observeSession(sessionId, { signal })
-    delegated = source.header.origin === 'subagent'
-    const events = source.events
-    let latest = events.length - 1
-    if (commandId !== undefined) {
-      const invoked = events.findLast(
-        (event) => event.type === 'command/run' && event.data.commandId === commandId,
-      )
-      if (!invoked) throw new Error('The fork command is absent from its source Session')
-      latest = invoked.seq - 1
-    }
-    const cut = at ?? latest
-    if (cut > latest)
-      throw new RemoteError('gateway/bad-request', 'The source event is outside this conversation', {})
-    const last = events[cut]
-    const seed = last === undefined ? [] : buildForkSeed(events, last.seq)
+    const { header, agentPreset, cut, seed } = await readOrigin(ctx, request, signal, commandId)
+    delegated = header.origin === 'subagent'
     // Like a named Workspace fork, the child starts with its own editable title.
     if (title !== undefined)
       seed.push({
@@ -84,11 +106,11 @@ async function fork(
     const handle = await persistence.create(
       {
         id,
-        version: source.header.version,
+        version: header.version,
         createdAt: Date.now(),
         isSeeded: cut >= 0,
-        ...(source.header.cwd === undefined ? {} : { cwd: source.header.cwd }),
-        ...(source.header.agentPreset === undefined ? {} : { agentPreset: source.header.agentPreset }),
+        ...(header.cwd === undefined ? {} : { cwd: header.cwd }),
+        ...(agentPreset === undefined ? {} : { agentPreset }),
       },
       { signal, inheritedEventCount: SessionLogOffset(cut + 1) },
     )
@@ -101,6 +123,11 @@ async function fork(
   } else {
     delegated = (await persistence.stat(sessionId, { signal }))?.header.origin === 'subagent'
     await using handle = await persistence.open(id, 'read', { signal })
+    if (
+      request.blankPreset !== undefined &&
+      (handle.header.isSeeded || handle.header.agentPreset !== request.blankPreset)
+    )
+      throw new Error('The saved conversation does not match the requested blank preset')
     if (
       handle.header.isSeeded &&
       (await handle.read(handle.inheritedEventCount, 1)).events[0]?.type !== 'session/end-seed'
@@ -132,15 +159,15 @@ export class AnnotationSideChats extends TypertRemoteService {
       () =>
         ctx.commands.register({
           name: FORK_SIDE_CHAT_COMMAND,
-          description: 'Create a side conversation from this conversation’s saved history',
+          description: 'Create a side conversation with saved history or a blank agent preset',
           recordInput: false,
           handler: async (invocation) => {
-            const { target, at, title } = forkRequest.parse(JSON.parse(invocation.rawInput))
+            const { target, ...options } = forkRequest.parse(JSON.parse(invocation.rawInput))
             if (!isOwnedSideSession(invocation.agent.id, target))
               return { kind: 'error', text: 'The target does not belong to this conversation' }
             const id = SessionId(target)
             await this.create(
-              { sessionId: invocation.agent.id, target: id, at, title },
+              { sessionId: invocation.agent.id, target: id, ...options },
               invocation.signal,
               invocation.commandId,
             )
@@ -151,7 +178,7 @@ export class AnnotationSideChats extends TypertRemoteService {
     )
   }
 
-  /** @param request - Source Session, retry-stable target and historical cut.
+  /** @param request - Source Session, retry-stable target and an inherited cut or a blank preset.
    * @param signal - Request cancellation.
    * @returns The created or previously committed side conversation.
    */

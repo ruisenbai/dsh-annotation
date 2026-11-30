@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
  * @param visible - Whether this occurrence has a capsule; false releases all observers and padding.
  * @returns The capsule element ref. No draft, selection or input focus is changed.
  */
-export function useComposerChipLayout(visible: boolean): RefObject<HTMLDivElement> {
+export function useComposerChipLayout(visible: boolean): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!visible) return undefined

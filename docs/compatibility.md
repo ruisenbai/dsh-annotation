@@ -7,12 +7,13 @@
 
 ## 支持的宿主
 
-1.3.4 要求原版 DeepSeek Harness `0.2.3-alpha.2` 和 Node.js `^24.22.3 || >=26.13.1`。开发依赖由 `pnpm-lock.yaml` 锁定。[源码基线](../source-baseline.json)指向官方主线；从旧宿主升级请查阅[升级指南](upgrade-guide/v1.3.3/host-baseline/guide.zh.md)。
+1.3.5 要求原版 DeepSeek Harness `0.2.3-alpha.3` 和 Node.js `^24.22.3 || >=26.13.1`。开发依赖由 `pnpm-lock.yaml` 锁定。[源码基线](../source-baseline.json)指向官方主线；从旧宿主升级请查阅[升级指南](upgrade-guide/v1.3.3/host-baseline/guide.zh.md)。
 
 宿主和浏览器同步提交命令名、载荷与数量上限、长选区阈值和历史定位页数。嵌入式侧聊沿用所属主会话的工作区。
 
 | 仍在使用的宿主                    | 对应插件版本      |
 | --------------------------------- | ----------------- |
+| `0.2.3-alpha.2`                   | 1.3.4             |
 | `0.2.2-rc.5`                      | 1.3.2（源码构建） |
 | `0.2.2-rc.4`                      | 1.3.1             |
 | `0.2.2-rc.1` 至 `0.2.2-rc.3`      | 1.2.0             |

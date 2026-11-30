@@ -64,8 +64,17 @@ async function assertGroupedMenu(page, marker) {
   return menu
 }
 
+const clientAliases = ['slots', 'primitives', 'dockkit'].map((name) => {
+  const id = `@deepseek-ai/dsh-client-ui-${name}`
+  return {
+    find: new RegExp(`^${id}(?:/client)?$`),
+    replacement: fileURLToPath(import.meta.resolve(`${id}/src/client/index.ts`)),
+  }
+})
+
 const server = await createServer({
   root,
+  resolve: { alias: clientAliases, dedupe: ['react', 'react-dom'] },
   logLevel: 'error',
   appType: 'custom',
   optimizeDeps: { entries: ['tests/browser/fixture.tsx'] },

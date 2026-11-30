@@ -143,6 +143,11 @@ function controls(snapshot: SideChatView | null): SideChatControlsProps {
 function guideProps(snapshot: SideChatView | null) {
   return {
     ...controls(snapshot),
+    loadPresets: vi.fn(async () => [
+      { id: 'other', name: 'Other agent', isDefault: false },
+      { id: 'stock', name: 'Stock agent', isDefault: true },
+      { id: 'broken', isDefault: false, broken: 'Unavailable' },
+    ]),
     restoreChat: vi.fn(async () => {}),
     useSessions: (selector: (state: { byId: Record<string, never> }) => unknown) => selector({ byId: {} }),
     entryId: 'side-chat',
@@ -168,6 +173,37 @@ describe('side-chat guide entry', () => {
 
     rerender(<SideChatGuideEntry {...guideProps({ ...empty, storageAvailable: false })} />)
     expect(screen.getByRole('button', { name: en['sideChat.new'] })).toBeDisabled()
+  })
+
+  it('creates only on confirmation with the chosen usable preset', async () => {
+    const props = guideProps(view())
+    render(<SideChatGuideEntry {...props} />)
+    const entry = screen.getByRole('button', { name: en['sideChat.newBlank'] })
+    fireEvent.click(entry)
+    const select = await screen.findByRole('combobox', { name: en['sideChat.preset'] })
+    expect(select).toHaveValue('stock')
+    expect(screen.queryByRole('option', { name: 'broken' })).toBeNull()
+    fireEvent.change(select, { target: { value: 'other' } })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(props.createSideChat).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(entry)
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'other' } })
+    fireEvent.click(screen.getByRole('button', { name: en['sideChat.blankCreate'] }))
+    expect(props.createSideChat).toHaveBeenCalledExactlyOnceWith('other')
+  })
+
+  it('keeps creation disabled when presets cannot load and retries without creating', async () => {
+    const props = guideProps(view())
+    vi.mocked(props.loadPresets).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([])
+    render(<SideChatGuideEntry {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: en['sideChat.newBlank'] }))
+    await screen.findByText(en['sideChat.presetsError'])
+    expect(screen.getByRole('button', { name: en['sideChat.blankCreate'] })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: en['sideChat.retry'] }))
+    await screen.findByText(en['sideChat.noPresets'])
+    expect(screen.getByRole('button', { name: en['sideChat.blankCreate'] })).toBeDisabled()
+    expect(props.createSideChat).not.toHaveBeenCalled()
   })
 
   it('shows one fixed-meaning pending badge across parallel chats', () => {

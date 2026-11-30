@@ -13,6 +13,7 @@ export const inject = [
   'workspaceRegistry',
   'commands',
   'agents',
+  'agentPresets',
   'subagents',
 ]
 
@@ -308,6 +309,8 @@ export function apply(ctx) {
       return true
     }
     if (action === 'is-deleted') return ctx.sessionPersistence.isDeleted(payload.sessionId)
+    if (action === 'live-preset')
+      return ctx.agentPresets.composedPreset(ctx.agents.get(payload.sessionId).ctx)
     if (action === 'read-session') return readSession(payload.sessionId)
     if (action === 'request-side-fork') {
       const agent = ctx.agents.get(payload.parent)

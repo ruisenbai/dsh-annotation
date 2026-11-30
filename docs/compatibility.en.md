@@ -4,13 +4,13 @@
 
 ## Host requirement
 
-Version 1.3.4 requires DSH `>=0.2.3-alpha.2` and Node.js `^24.22.3 || >=26.13.1`. See the [Host upgrade guide](upgrade-guide/v1.3.3/host-baseline/guide.md). Keep build 1.3.2 on `0.2.2-rc.5` and 1.3.1 on `0.2.2-rc.4`. Existing annotation history and browser data need no migration.
+Version 1.3.5 requires DSH `>=0.2.3-alpha.3` and Node.js `^24.22.3 || >=26.13.1`. See the [Host upgrade guide](upgrade-guide/v1.3.3/host-baseline/guide.md). Keep 1.3.4 on `0.2.3-alpha.2`, build 1.3.2 on `0.2.2-rc.5` and 1.3.1 on `0.2.2-rc.4`. Existing annotation history and browser data need no migration.
 
 The `0.2.2-rc.5` Host family includes the text-interaction API. On the supported Host, selecting completed reply text opens one toolbar with **Quote text** and **Add annotation**; main-page replies also offer **Annotate in sidebar**, including Conversations originally created as side chats. The Host main-view reference count distinguishes their full page from the embedded occurrence. Quote text uses the Host's `inputActions.insertQuote`; annotation opens the existing editor with the selected source identity; the sidebar action opens the receiving chat’s annotation editor without invoking the model. Text outside an annotatable reply keeps Quote text alone. The Host owns placement, scrolling, Escape, outside-click dismissal, and source invalidation. Disabling annotations restores the Host's Quote renderer. Hosts without `uiConversation.interactions` retain the plugin's standalone annotation toolbar.
 
 ## Dependency source
 
-[source-baseline.json](../source-baseline.json) pins the official DSH master commit and the `0.2.3-alpha.2` package family. This build uses Cordis `4.2.0-alpha.1`, group `1.2.0-alpha.1` and Schemastery `3.20.0-alpha.1`.
+[source-baseline.json](../source-baseline.json) pins the official DSH master commit and the `0.2.3-alpha.3` package family. This build uses Cordis `4.2.0-alpha.2`, group `1.2.0-alpha.2` and Schemastery `3.20.0-alpha.2`.
 
 The submission command name, payload and batch limits, long-selection warning and history lookup depth are live on both faces. Embedded side chats retain their owning conversation’s workspace.
 

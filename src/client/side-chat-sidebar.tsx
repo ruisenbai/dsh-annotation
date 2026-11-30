@@ -255,7 +255,7 @@ function EmptySideChatPanel(props: SideChatPanelProps & { readonly view: SideCha
         data-dia-side-chat-new=""
         disabled={view.storageOutdated || !view.storageAvailable}
         icon={<IconNewChatOutlineRegular size={14} />}
-        onClick={props.createSideChat}
+        onClick={() => props.createSideChat()}
       >
         {t('sideChat.new')}
       </Button>
@@ -333,17 +333,6 @@ export function SideChatTabTitle(props: SideChatTabTitleProps) {
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
       >
-        <Tooltip portal label={t('sideChat.archiveChat')} side="bottom">
-          <button
-            type="button"
-            className="dia-side-chat-tab-action"
-            aria-label={t('sideChat.archiveChat')}
-            data-dia-side-chat-archive={id}
-            onClick={() => void props.archiveChat(id)}
-          >
-            <IconArchiveOutlineRegular size={16} />
-          </button>
-        </Tooltip>
         <Tooltip portal label={t('sideChat.openAlone')} side="bottom">
           <button
             type="button"
@@ -353,6 +342,17 @@ export function SideChatTabTitle(props: SideChatTabTitleProps) {
             onClick={() => props.openSideChatAlone(id)}
           >
             <IconRightUpOutlineRegular size={16} />
+          </button>
+        </Tooltip>
+        <Tooltip portal label={t('sideChat.archiveChat')} side="bottom">
+          <button
+            type="button"
+            className="dia-side-chat-tab-action"
+            aria-label={t('sideChat.archiveChat')}
+            data-dia-side-chat-archive={id}
+            onClick={() => void props.archiveChat(id)}
+          >
+            <IconArchiveOutlineRegular size={16} />
           </button>
         </Tooltip>
       </span>
@@ -435,6 +435,14 @@ export function registerSideChatSidebar(
     if (tab !== undefined) ctx.sidebarRight.hide(tab.id)
   }
 
+  const loadPresets = async () => {
+    const presets = ctx.get('remote.agentPresets') as typeof ctx.remote.agentPresets | undefined
+    if (!presets) throw new Error('The agent preset list is unavailable')
+    const response = await presets.list()
+    if (!response.ok) throw new Error(response.error.message)
+    return response.value.presets
+  }
+
   const face = (mainSessionId: SessionId): SideChatPanelInjected => {
     const controller = (): SideChatController | undefined =>
       disposed ? undefined : options.controllerFor(mainSessionId)
@@ -466,9 +474,9 @@ export function registerSideChatSidebar(
         }),
       openSideChat: () => open(mainSessionId),
       closeSideChat: () => hide(mainSessionId),
-      createSideChat: () =>
+      createSideChat: (blankPreset) =>
         run((owner) => {
-          owner.createChat()
+          owner.createChat(blankPreset)
           open(mainSessionId)
         }),
       selectSideChat: (sideChatId) =>
@@ -637,7 +645,7 @@ export function registerSideChatSidebar(
               name: 'sidebar.right.tab.guide.entry',
               key: SIDE_CHAT_TAB_ID,
               locale: 'dshAnnotation',
-              inject: (mainSessionId: SessionId) => face(mainSessionId),
+              inject: (mainSessionId: SessionId) => ({ ...face(mainSessionId), loadPresets }),
             },
             SideChatGuideEntry,
           ),

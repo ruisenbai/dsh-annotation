@@ -11,6 +11,7 @@ const id = z
 const request = z.strictObject({
   sessionId: id,
   target: id,
+  blankPreset: z.string().trim().min(1).optional(),
   at: z.number().int().min(-1).optional(),
   title: z.string().trim().min(1).max(256).optional(),
 })

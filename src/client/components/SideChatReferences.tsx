@@ -46,7 +46,7 @@ export interface SideChatInjected {
   readonly openSideChat: () => void
   readonly closeSideChat: () => void
   /** Create one parallel chat and select it for subsequent confirmations. */
-  readonly createSideChat: () => void
+  readonly createSideChat: (blankPreset?: string) => void
   /** Switch the receiving chat without touching either chat's collected references. */
   readonly selectSideChat: (sideChatId: SideChatId) => void
   /** Open one chat as the full Conversation page for its ordinary Session. */
