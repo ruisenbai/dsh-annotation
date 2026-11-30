@@ -131,9 +131,12 @@ async function inspectVariant(browser, base, variant) {
       'A new conversation must not show annotation chrome or empty copy',
     )
     const source = page.getByTestId('interaction-source')
-    await source.locator('.dia-assistant__body').scrollIntoViewIfNeeded({ timeout: 8000 }).catch((cause) => {
-      throw new Error(`Annotation browser fixture did not render: ${errors.join('; ')}`, { cause })
-    })
+    await source
+      .locator('.dia-assistant__body')
+      .scrollIntoViewIfNeeded({ timeout: 8000 })
+      .catch((cause) => {
+        throw new Error(`Annotation browser fixture did not render: ${errors.join('; ')}`, { cause })
+      })
     if (!variant.dark) {
       const flash = await source.evaluate(async (element) => {
         const { showSourceFlash } = await import('/src/client/source-flash.ts')
